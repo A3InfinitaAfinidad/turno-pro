@@ -1,28 +1,38 @@
-import { Plus, Save, Trash2 } from "lucide-react"
+import { FileUp, Plus, Save, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
-import { sortBlocks } from "../utils/schedule"
+import { getWeeklyRestDays, sortBlocks } from "../utils/schedule"
+import { formatLongDate } from "../utils/date"
+import { validateShiftBlock } from "../schemas/appSchemas"
+
+const formatCompensationDate = (date) => {
+  const label = formatLongDate(date)
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
+const formatRestDays = (block) => getWeeklyRestDays(block).map((week) => (
+  `Semana ${week.number}: ${week.dates.map((item) => formatCompensationDate(item.date)).join(" + ")}`
+))
 
 const createDraft = (number) => ({
   id: "",
-  name: `Bloque ${number}`,
+  name: `Período ${number}`,
+  status: "confirmed",
   startDate: "",
   endDate: "",
   weekdayStart: "08:00",
   weekdayEnd: "17:00",
   saturday: { mode: "worked", start: "07:00", end: "13:30" },
   sunday: { mode: "free" },
-  compensationDate: "",
+  compensationDates: [],
   notes: "",
 })
 
-const normalizeBlock = (block) => ({
-  ...block,
-  compensationDate: block.compensationDates?.[0] || "",
-})
+const normalizeBlock = (block) => ({ ...block, compensationDates: block.compensationDates || [] })
 
-export function ShiftBlockForm({ blocks, onSave, onDelete }) {
+export function ShiftBlockForm({ blocks, onSave, onDelete, onImportSchedule, onMessage = () => {} }) {
   const sortedBlocks = useMemo(() => sortBlocks(blocks), [blocks])
   const [selectedId, setSelectedId] = useState(sortedBlocks[0]?.id || "new")
+  const [newCompensationDate, setNewCompensationDate] = useState("")
   const [draft, setDraft] = useState(() =>
     sortedBlocks[0] ? normalizeBlock(sortedBlocks[0]) : createDraft(sortedBlocks.length + 1),
   )
@@ -32,12 +42,14 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
 
     if (blockId === "new") {
       setDraft(createDraft(sortedBlocks.length + 1))
+      setNewCompensationDate("")
       return
     }
 
     const selectedBlock = sortedBlocks.find((block) => block.id === blockId)
     if (selectedBlock) {
       setDraft(normalizeBlock(selectedBlock))
+      setNewCompensationDate("")
     }
   }
 
@@ -52,34 +64,52 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
     }))
   }
 
+  const addCompensationDate = () => {
+    if (!newCompensationDate || draft.compensationDates.includes(newCompensationDate)) return
+    setDraft((current) => ({
+      ...current,
+      compensationDates: [...current.compensationDates, newCompensationDate].sort(),
+    }))
+    setNewCompensationDate("")
+  }
+
+  const removeCompensationDate = (date) => {
+    setDraft((current) => ({
+      ...current,
+      compensationDates: current.compensationDates.filter((item) => item !== date),
+    }))
+  }
+
   const handleSubmit = (event) => {
     event.preventDefault()
 
-    if (!draft.startDate || !draft.endDate) {
-      window.alert("Agrega fecha de inicio y fecha de fin.")
+    try {
+      onSave(validateShiftBlock(draft))
+    } catch (error) {
+      onMessage(error.message || "Revisa los datos del período.", "error")
       return
     }
-
-    if (draft.startDate > draft.endDate) {
-      window.alert("La fecha de inicio no puede ser posterior a la fecha de fin.")
-      return
-    }
-
-    const { compensationDate, ...payload } = draft
-    onSave({
-      ...payload,
-      compensationDates: compensationDate ? [compensationDate] : [],
-    })
-    setSelectedId(payload.id || "new")
+    setSelectedId(draft.id || "new")
   }
+
+  const isSaturdayTimeDisabled =
+    draft.status === "pending" ||
+    draft.saturday.mode === "free" ||
+    draft.saturday.mode === "pending"
 
   return (
     <section className="space-y-4">
-      <div>
-        <p className="text-sm font-semibold text-[var(--color-rose)]">Bloques de turno</p>
-        <h1 className="font-serif text-3xl font-semibold text-[var(--color-ink)]">
-          Registrar y editar
-        </h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-[var(--color-rose)]">Períodos</p>
+          <h1 className="font-poppins text-3xl font-semibold text-[var(--color-ink)]">
+            Registrar y editar
+          </h1>
+        </div>
+        <button type="button" onClick={onImportSchedule} className="inline-flex h-11 items-center gap-2 rounded-lg border border-[var(--color-line)] px-4 text-sm font-semibold text-[var(--color-ink)]">
+          <FileUp className="size-4" />
+          Importar horario
+        </button>
       </div>
 
       <form
@@ -88,7 +118,7 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
       >
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_auto]">
           <label className="grid gap-1 text-sm font-medium text-[var(--color-ink)]">
-            Bloque
+            Período
             <select
               value={selectedId}
               onChange={(event) => selectBlock(event.target.value)}
@@ -99,7 +129,7 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
                   {block.name}
                 </option>
               ))}
-              <option value="new">Nuevo bloque</option>
+              <option value="new">Nuevo período</option>
             </select>
           </label>
 
@@ -123,14 +153,30 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
             />
           </label>
           <label className="grid gap-1 text-sm font-medium text-[var(--color-ink)]">
-            Día compensatorio
-            <input
-              type="date"
-              value={draft.compensationDate}
-              onChange={(event) => updateField("compensationDate", event.target.value)}
+            Estado
+            <select
+              value={draft.status || "confirmed"}
+              onChange={(event) => updateField("status", event.target.value)}
               className="h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 outline-none focus:border-[var(--color-rose)]"
-            />
+            >
+              <option value="confirmed">Confirmado</option>
+              <option value="pending">Por confirmar</option>
+            </select>
           </label>
+          <div className="grid gap-2 text-sm font-medium text-[var(--color-ink)] sm:col-span-2">
+            <span>Días libres compensatorios</span>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="date"
+                value={newCompensationDate}
+                onChange={(event) => setNewCompensationDate(event.target.value)}
+                className="h-11 min-w-0 flex-1 rounded-lg border border-[var(--color-line)] bg-white px-3 outline-none focus:border-[var(--color-rose)]"
+              />
+              <button type="button" onClick={addCompensationDate} disabled={!newCompensationDate} className="inline-flex h-11 items-center justify-center rounded-lg border border-[var(--color-line)] px-4 text-sm font-semibold text-[var(--color-ink)] disabled:opacity-50">Agregar día</button>
+            </div>
+            {draft.compensationDates.length ? <div className="flex flex-wrap gap-2">{draft.compensationDates.map((date) => <button key={date} type="button" onClick={() => removeCompensationDate(date)} title="Quitar día compensatorio" className="rounded-full bg-[var(--color-primary)]/10 px-3 py-1 text-xs font-semibold text-[var(--color-primary)]">{formatCompensationDate(date)} ×</button>)}</div> : <span className="text-xs font-normal text-[var(--color-muted)]">Se muestran como días libres en el calendario.</span>}
+            {draft.sunday.mode === "worked" ? <div className="rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/10 p-3 text-sm text-[var(--color-ink)]"><strong>Descansos de este período:</strong><div className="mt-2 grid gap-1">{formatRestDays(draft).map((line) => <span key={line}>{line}</span>)}</div></div> : null}
+          </div>
           <label className="grid gap-1 text-sm font-medium text-[var(--color-ink)]">
             Fecha inicio
             <input
@@ -176,13 +222,23 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
             >
               <option value="worked">Trabajado</option>
               <option value="free">Libre</option>
+              <option value="pending">Por confirmar</option>
             </select>
           </label>
           <label className="grid gap-1 text-sm font-medium text-[var(--color-ink)]">
             Domingo
             <select
               value={draft.sunday.mode}
-              onChange={(event) => updateNestedField("sunday", "mode", event.target.value)}
+              onChange={(event) => {
+                const mode = event.target.value
+                updateNestedField("sunday", "mode", mode)
+                if (mode === "worked") {
+                  setDraft((current) => ({
+                    ...current,
+                    saturday: { ...current.saturday, mode: "free", start: "", end: "" },
+                  }))
+                }
+              }}
               className="h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 outline-none focus:border-[var(--color-rose)]"
             >
               <option value="free">Libre</option>
@@ -194,7 +250,7 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
             <input
               type="time"
               value={draft.saturday.start}
-              disabled={draft.saturday.mode === "free"}
+              disabled={isSaturdayTimeDisabled}
               onChange={(event) => updateNestedField("saturday", "start", event.target.value)}
               className="h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 outline-none focus:border-[var(--color-rose)] disabled:bg-stone-100"
             />
@@ -204,7 +260,7 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
             <input
               type="time"
               value={draft.saturday.end}
-              disabled={draft.saturday.mode === "free"}
+              disabled={isSaturdayTimeDisabled}
               onChange={(event) => updateNestedField("saturday", "end", event.target.value)}
               className="h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 outline-none focus:border-[var(--color-rose)] disabled:bg-stone-100"
             />
@@ -235,7 +291,7 @@ export function ShiftBlockForm({ blocks, onSave, onDelete }) {
                 onDelete(draft.id)
                 selectBlock("new")
               }}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 text-sm font-semibold text-red-700"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border-[var(--color-warning)]/20 bg-[var(--color-warning)]/10 px-4 text-sm font-semibold text-[var(--color-warning)]"
             >
               <Trash2 className="size-4" />
               Eliminar

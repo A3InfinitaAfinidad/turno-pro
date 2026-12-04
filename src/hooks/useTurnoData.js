@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from "react"
-import { defaultAppData } from "../data/seedData"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { defaultAppData } from "../data/appDefaults"
+import { migrate } from "../services/dataMigration"
 import { loadAppData, saveAppData } from "../services/dataStore"
 import { sortBlocks } from "../utils/schedule"
 
 const createId = (prefix) => {
   if (window.crypto?.randomUUID) {
-    return `${prefix}-${window.crypto.randomUUID()}`
+    return window.crypto.randomUUID()
   }
 
   return `${prefix}-${Date.now()}`
@@ -13,49 +14,153 @@ const createId = (prefix) => {
 
 export function useTurnoData() {
   const [data, setData] = useState(defaultAppData)
+  const dataRef = useRef(defaultAppData)
+  const writeQueueRef = useRef(Promise.resolve())
+  const pendingDataRef = useRef(null)
+  const persistTimerRef = useRef(null)
   const [meta, setMeta] = useState({
     loading: true,
     storageMode: "local",
     seeded: false,
     error: "",
+    saveState: "idle",
   })
+  const saveStateRef = useRef("idle")
 
   useEffect(() => {
     let isMounted = true
 
-    loadAppData().then((loadedData) => {
-      if (!isMounted) {
-        return
-      }
+    loadAppData()
+      .then((loadedData) => {
+        if (!isMounted) {
+          return
+        }
 
-      const { storageMode, seeded, error = "", ...payload } = loadedData
-      setData(payload)
-      setMeta({ loading: false, storageMode, seeded, error })
-    })
+        const { storageMode, seeded, error = "", ...payload } = loadedData
+        dataRef.current = payload
+        setData(payload)
+        setMeta({ loading: false, storageMode, seeded, error, saveState: "idle" })
+      })
+      .catch((error) => {
+        if (isMounted) {
+          setMeta({ loading: false, storageMode: "supabase", seeded: false, error: error.message, saveState: "error" })
+        }
+      })
 
     return () => {
       isMounted = false
     }
   }, [])
 
-  const persist = useCallback(async (nextData) => {
-    try {
-      const result = await saveAppData(nextData)
-      setMeta((current) => ({ ...current, storageMode: result.storageMode, error: "" }))
-    } catch (error) {
-      setMeta((current) => ({ ...current, error: error.message }))
-    }
+  const persist = useCallback((nextData) => {
+    pendingDataRef.current = nextData
+    saveStateRef.current = "pending"
+    setMeta((current) => ({ ...current, saveState: "pending", error: "" }))
+    window.clearTimeout(persistTimerRef.current)
+    persistTimerRef.current = window.setTimeout(() => {
+      const queuedData = pendingDataRef.current
+      pendingDataRef.current = null
+      saveStateRef.current = "saving"
+      setMeta((current) => ({ ...current, saveState: "saving", error: "" }))
+      writeQueueRef.current = writeQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          let lastError
+
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            try {
+              const result = await saveAppData(queuedData)
+              const hasNewerChanges = Boolean(pendingDataRef.current)
+              saveStateRef.current = hasNewerChanges ? "pending" : "saved"
+              setMeta((current) => ({ ...current, storageMode: result.storageMode, error: "", saveState: hasNewerChanges ? "pending" : "saved" }))
+              return
+            } catch (error) {
+              lastError = error
+              await new Promise((resolve) => window.setTimeout(resolve, 250 * (attempt + 1)))
+            }
+          }
+
+          throw lastError
+        })
+        .catch((error) => {
+          pendingDataRef.current = pendingDataRef.current || queuedData
+          saveStateRef.current = "error"
+          setMeta((current) => ({ ...current, error: error.message, saveState: "error" }))
+        })
+    }, 250)
   }, [])
+
+  const retrySave = useCallback(() => {
+    persist(pendingDataRef.current || dataRef.current)
+  }, [persist])
+
+  useEffect(
+    () => {
+      const handleBeforeUnload = (event) => {
+        if (!["pending", "saving", "error"].includes(saveStateRef.current)) return
+        event.preventDefault()
+        event.returnValue = ""
+      }
+
+      window.addEventListener("beforeunload", handleBeforeUnload)
+      return () => {
+        window.removeEventListener("beforeunload", handleBeforeUnload)
+        window.clearTimeout(persistTimerRef.current)
+      }
+    },
+    [],
+  )
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(persistTimerRef.current)
+    },
+    [],
+  )
 
   const updateData = useCallback(
     (updater) => {
-      setData((current) => {
-        const nextData = typeof updater === "function" ? updater(current) : updater
-        persist(nextData)
-        return nextData
-      })
+      const current = dataRef.current
+      const nextData = typeof updater === "function" ? updater(current) : updater
+      dataRef.current = nextData
+      setData(nextData)
+      persist(nextData)
     },
     [persist],
+  )
+
+  const importData = useCallback(
+    (incomingData) => {
+      const source = incomingData?.data || incomingData
+      const imported = migrate(source, source?.appDataVersion)
+      updateData({
+        ...imported,
+        shiftBlocks: imported.shiftBlocks.map((block) => ({ ...block, id: createId("bloque") })),
+        vacations: imported.vacations.map((vacation) => ({ ...vacation, id: createId("vacacion") })),
+        personalReminders: imported.personalReminders.map((reminder) => ({ ...reminder, id: createId("personal") })),
+      })
+    },
+    [updateData],
+  )
+
+  const importShiftBlocks = useCallback(
+    (blocks) => {
+      updateData((current) => ({
+        ...current,
+        shiftBlocks: sortBlocks((() => {
+          const importedRanges = new Set(blocks.map((block) => `${block.startDate}|${block.endDate}`))
+          const importedBlocks = blocks.map((block) => {
+            const existing = current.shiftBlocks.find((item) => `${item.startDate}|${item.endDate}` === `${block.startDate}|${block.endDate}`)
+            return { ...block, id: block.id || existing?.id || createId("bloque") }
+          })
+          return [
+            ...current.shiftBlocks.filter((block) => !importedRanges.has(`${block.startDate}|${block.endDate}`)),
+            ...importedBlocks,
+          ]
+        })()),
+      }))
+    },
+    [updateData],
   )
 
   const saveShiftBlock = useCallback(
@@ -163,6 +268,7 @@ export function useTurnoData() {
   return {
     ...data,
     ...meta,
+    retrySave,
     saveShiftBlock,
     deleteShiftBlock,
     saveVacation,
@@ -171,5 +277,7 @@ export function useTurnoData() {
     deletePersonalReminder,
     togglePersonalReminder,
     updateNotificationSettings,
+    importData,
+    importShiftBlocks,
   }
 }

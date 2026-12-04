@@ -1,7 +1,8 @@
-import { CheckCircle, Circle, Plus, Trash2 } from "lucide-react"
+import { CheckCircle, Circle, Pencil, Plus, Trash2, X } from "lucide-react"
 import clsx from "clsx"
 import { useMemo, useState } from "react"
 import { formatShortDate } from "../utils/date"
+import { reminderSchema } from "../schemas/appSchemas"
 
 const emptyReminder = {
   id: "",
@@ -17,6 +18,7 @@ export function PersonalReminders({
   onSave,
   onDelete,
   onToggle,
+  onMessage = () => {},
 }) {
   const [draft, setDraft] = useState(emptyReminder)
   const sortedReminders = useMemo(
@@ -34,12 +36,12 @@ export function PersonalReminders({
   const handleSubmit = (event) => {
     event.preventDefault()
 
-    if (!draft.title.trim()) {
-      window.alert("Agrega un recordatorio.")
+    try {
+      onSave(reminderSchema.parse(draft))
+    } catch (error) {
+      onMessage(error.message || "Revisa el recordatorio.", "error")
       return
     }
-
-    onSave(draft)
     setDraft(emptyReminder)
   }
 
@@ -47,7 +49,7 @@ export function PersonalReminders({
     <section className="space-y-4">
       <div>
         <p className="text-sm font-semibold text-[var(--color-rose)]">Personal</p>
-        <h1 className="font-serif text-3xl font-semibold text-[var(--color-ink)]">
+        <h1 className="font-poppins text-3xl font-semibold text-[var(--color-ink)]">
           Recordatorios
         </h1>
       </div>
@@ -113,9 +115,10 @@ export function PersonalReminders({
           type="submit"
           className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[var(--color-rose)] px-4 text-sm font-semibold text-white"
         >
-          <Plus className="size-4" />
-          Agregar
+          {draft.id ? <Pencil className="size-4" /> : <Plus className="size-4" />}
+          {draft.id ? "Guardar cambios" : "Agregar"}
         </button>
+        {draft.id ? <button type="button" onClick={() => setDraft(emptyReminder)} className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--color-line)] px-3 text-sm font-semibold text-[var(--color-ink)]"><X className="size-4" />Cancelar edición</button> : null}
       </form>
 
       <div className="grid gap-3">
@@ -127,14 +130,7 @@ export function PersonalReminders({
               reminder.done && "opacity-60",
             )}
           >
-            <button
-              type="button"
-              onClick={() => onToggle(reminder.id)}
-              className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--color-ivory)] text-[var(--color-sage)]"
-              title={reminder.done ? "Marcar pendiente" : "Marcar listo"}
-            >
-              {reminder.done ? <CheckCircle className="size-5" /> : <Circle className="size-5" />}
-            </button>
+            <button type="button" onClick={() => onToggle(reminder.id)} className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--color-ivory)] text-[var(--color-sage)]" title={reminder.done ? "Marcar pendiente" : "Marcar listo"}>{reminder.done ? <CheckCircle className="size-5" /> : <Circle className="size-5" />}</button>
             <div className="min-w-0 flex-1">
               <h2 className="truncate font-semibold text-[var(--color-ink)]">
                 {reminder.title}
@@ -143,14 +139,10 @@ export function PersonalReminders({
                 {reminder.category} · {reminder.dueDate ? formatShortDate(reminder.dueDate) : "Sin fecha"} · {reminder.priority}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onDelete(reminder.id)}
-              className="grid size-9 shrink-0 place-items-center rounded-lg border border-red-200 bg-red-50 text-red-700"
-              title="Eliminar"
-            >
-              <Trash2 className="size-4" />
-            </button>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setDraft({ ...reminder })} className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--color-line)] bg-white text-[var(--color-primary)]" title="Editar recordatorio"><Pencil className="size-4" /></button>
+              <button type="button" onClick={() => onDelete(reminder.id)} className="grid size-9 shrink-0 place-items-center rounded-lg border border-red-200 bg-red-50 text-red-700" title="Eliminar"><Trash2 className="size-4" /></button>
+            </div>
           </article>
         ))}
       </div>
