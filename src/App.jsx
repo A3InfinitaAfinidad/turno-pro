@@ -119,6 +119,10 @@ function TurnoWorkspace() {
           onUpdate={turnoData.updateNotificationSettings}
           blocks={turnoData.shiftBlocks}
           vacations={turnoData.vacations}
+          notificationQueue={turnoData.notificationQueue}
+          freeSaturdays={turnoData.freeSaturdays}
+          onMarkNotificationRead={turnoData.markNotificationRead}
+          onSaveFreeSaturday={turnoData.saveFreeSaturday}
         />
       )
     }

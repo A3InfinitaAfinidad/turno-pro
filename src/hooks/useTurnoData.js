@@ -3,6 +3,7 @@ import { defaultAppData } from "../data/appDefaults"
 import { migrate } from "../services/dataMigration"
 import { loadAppData, saveAppData } from "../services/dataStore"
 import { sortBlocks } from "../utils/schedule"
+import { ensureProjectedFreeSaturday, mergeFreeSaturdays } from "../utils/freeSaturdays"
 
 const createId = (prefix) => {
   if (window.crypto?.randomUUID) {
@@ -37,6 +38,7 @@ export function useTurnoData() {
         }
 
         const { storageMode, seeded, error = "", ...payload } = loadedData
+        payload.freeSaturdays = ensureProjectedFreeSaturday(mergeFreeSaturdays(payload.freeSaturdays || [], payload.shiftBlocks || []), payload.freeSaturdayPlan?.monthsInterval || 3)
         dataRef.current = payload
         setData(payload)
         setMeta({ loading: false, storageMode, seeded, error, saveState: "idle" })
@@ -173,7 +175,9 @@ export function useTurnoData() {
           ? current.shiftBlocks.map((item) => (item.id === id ? nextBlock : item))
           : [...current.shiftBlocks, nextBlock]
 
-        return { ...current, shiftBlocks: sortBlocks(shiftBlocks) }
+        const sortedShiftBlocks = sortBlocks(shiftBlocks)
+        const freeSaturdays = ensureProjectedFreeSaturday(mergeFreeSaturdays(current.freeSaturdays || [], sortedShiftBlocks), current.freeSaturdayPlan?.monthsInterval || 3)
+        return { ...current, shiftBlocks: sortedShiftBlocks, freeSaturdays }
       })
     },
     [updateData],
@@ -265,6 +269,28 @@ export function useTurnoData() {
     [updateData],
   )
 
+  const markNotificationRead = useCallback(
+    (notificationId) => {
+      updateData((current) => ({
+        ...current,
+        notificationQueue: (current.notificationQueue || []).map((notification) => notification.id === notificationId
+          ? { ...notification, readAt: new Date().toISOString() }
+          : notification),
+      }))
+    },
+    [updateData],
+  )
+
+  const saveFreeSaturday = useCallback(
+    (item) => {
+      updateData((current) => {
+        const next = [...(current.freeSaturdays || []).filter((entry) => entry.date !== item.date), { ...item, id: item.id || createId("sabado") }]
+        return { ...current, freeSaturdays: ensureProjectedFreeSaturday(next, current.freeSaturdayPlan?.monthsInterval || 3) }
+      })
+    },
+    [updateData],
+  )
+
   return {
     ...data,
     ...meta,
@@ -277,6 +303,8 @@ export function useTurnoData() {
     deletePersonalReminder,
     togglePersonalReminder,
     updateNotificationSettings,
+    markNotificationRead,
+    saveFreeSaturday,
     importData,
     importShiftBlocks,
   }
