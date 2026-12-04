@@ -175,7 +175,7 @@ export function NotificationsPanel({ settings, onUpdate, blocks, vacations = [],
             <Mail style={{ width: 20, height: 20 }} />
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <p style={{ fontSize: 16, fontWeight: 600, color: THEME.colors.textPrimary, margin: 0 }}>{isEmailConfigured ? "EmailJS conectado" : "EmailJS en modo prueba"}</p>
+            <p style={{ fontSize: 16, fontWeight: 600, color: THEME.colors.textPrimary, margin: 0 }}>{isEmailConfigured ? "Correo backend disponible" : "Correo backend no configurado"}</p>
             <p style={{ fontSize: 14, color: THEME.colors.textSecondary, margin: '6px 0 0 0' }}>{settings.email || "Correo pendiente"}</p>
           </div>
         </div>

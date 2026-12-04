@@ -42,6 +42,7 @@ Después de revisar la migración en un proyecto de prueba:
 npx supabase db push --remote
 npx supabase functions deploy schedule-notifications --use-api
 npx supabase functions deploy send-notifications --use-api
+npx supabase functions deploy send-notification-test --use-api
 npx supabase secrets set TURNOPRO_CRON_SECRET=un_valor_largo_aleatorio
 npx supabase secrets set RESEND_API_KEY=re_xxx
 npx supabase secrets set RESEND_FROM_EMAIL="TurnoPro <avisos@tu-dominio-verificado.com>"
