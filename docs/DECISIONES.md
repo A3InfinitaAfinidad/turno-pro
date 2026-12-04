@@ -31,6 +31,7 @@
 - Para correo backend se selecciona Resend Free: la página oficial documenta 3.000 correos al mes y 100 al día. Referencia: https://resend.com/pricing (verificado el 4 de diciembre de 2026).
 - La API de Resend se consume únicamente desde `supabase/functions/send-notifications`; `RESEND_API_KEY` y `RESEND_FROM_EMAIL` son Secrets de Supabase, nunca variables `VITE_`.
 - La tabla `notification_queue` usa `channel`, `dedupe_key` y `read_at`. El canal `app` constituye el centro de avisos; `email` requiere desplegar el despachador; `push` queda preparado en el modelo, pero no se presenta como activo.
+- Los recordatorios personales admiten hora opcional, anticipación de 0/1 hora/1 día/1 semana, repetición y canales app/correo. Push no se ofrece como activo hasta completar la suscripción PWA.
 - `schedule-notifications` y `send-notifications` requieren `TURNOPRO_CRON_SECRET`. La activación de `pg_cron`/`pg_net` es un paso manual del despliegue y no se ejecuta automáticamente desde el cliente.
 - La cuenta gratuita de Supabase puede pausar proyectos inactivos; mientras el proyecto esté pausado, pg_cron no genera avisos. Esto debe aparecer en el runbook antes de prometer alertas automáticas.
 

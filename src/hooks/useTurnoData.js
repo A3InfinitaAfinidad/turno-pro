@@ -291,6 +291,16 @@ export function useTurnoData() {
     [updateData],
   )
 
+  const updateFreeSaturdayPlan = useCallback(
+    (plan) => {
+      updateData((current) => ({
+        ...current,
+        freeSaturdayPlan: { id: current.freeSaturdayPlan?.id || "sabado-libre-personal", anchorDate: current.freeSaturdayPlan?.anchorDate || "", monthsInterval: 3, estimatedUntil: current.freeSaturdayPlan?.estimatedUntil || "", notes: current.freeSaturdayPlan?.notes || "", ...plan },
+      }))
+    },
+    [updateData],
+  )
+
   return {
     ...data,
     ...meta,
@@ -305,6 +315,7 @@ export function useTurnoData() {
     updateNotificationSettings,
     markNotificationRead,
     saveFreeSaturday,
+    updateFreeSaturdayPlan,
     importData,
     importShiftBlocks,
   }

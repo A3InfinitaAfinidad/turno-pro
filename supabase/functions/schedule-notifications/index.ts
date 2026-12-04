@@ -13,10 +13,10 @@ const addNotification = async ({ userId, kind, payload, scheduledFor, channel, d
     kind,
     payload,
     scheduled_for: scheduledFor,
-    status: channel === "app" ? "sent" : "pending",
+    status: channel === "app" && scheduledFor <= new Date().toISOString() ? "sent" : "pending",
     channel,
     dedupe_key: dedupeKey,
-  }, { onConflict: "user_id,dedupe_key", ignoreDuplicates: true })
+  }, { onConflict: "user_id,dedupe_key" })
   if (error) throw error
 }
 
@@ -44,10 +44,15 @@ Deno.serve(async (request) => {
       for (const reminder of reminders || []) {
         if (!reminder.due_date) continue
         const payload = { title: reminder.title, message: `Recordatorio personal para ${reminder.due_date}.`, to_email: settings.email }
-        const schedule = new Date(`${reminder.due_date}T09:00:00-05:00`).toISOString()
-        await addNotification({ userId: profile.id, kind: "personal_reminder", payload, scheduledFor: schedule, channel: "app", dedupeKey: `personal:app:${reminder.id}:${reminder.due_date}` })
-        created += 1
-        if (settings.email) {
+        const dueTime = reminder.due_time || "09:00"
+        const dueAt = new Date(`${reminder.due_date}T${dueTime}:00-05:00`)
+        const schedule = new Date(dueAt.getTime() - Number(reminder.lead_minutes || 0) * 60000).toISOString()
+        const channels = reminder.channels || ["app"]
+        if (channels.includes("app")) {
+          await addNotification({ userId: profile.id, kind: "personal_reminder", payload, scheduledFor: schedule, channel: "app", dedupeKey: `personal:app:${reminder.id}:${reminder.due_date}` })
+          created += 1
+        }
+        if (channels.includes("email") && settings.email) {
           await addNotification({ userId: profile.id, kind: "personal_reminder", payload, scheduledFor: schedule, channel: "email", dedupeKey: `personal:email:${reminder.id}:${reminder.due_date}` })
           created += 1
         }

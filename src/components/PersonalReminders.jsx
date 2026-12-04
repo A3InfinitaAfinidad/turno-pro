@@ -11,6 +11,10 @@ const emptyReminder = {
   category: "Personal",
   priority: "media",
   done: false,
+  dueTime: "",
+  leadMinutes: 0,
+  channels: ["app"],
+  recurrence: "none",
 }
 
 export function PersonalReminders({
@@ -21,6 +25,7 @@ export function PersonalReminders({
   onMessage = () => {},
 }) {
   const [draft, setDraft] = useState(emptyReminder)
+  const [status, setStatus] = useState("")
   const sortedReminders = useMemo(
     () =>
       [...reminders].sort((left, right) => {
@@ -38,6 +43,7 @@ export function PersonalReminders({
 
     try {
       onSave(reminderSchema.parse(draft))
+      setStatus(`Te avisaremos ${draft.dueDate ? `el ${draft.dueDate}` : "cuando corresponda"} por ${draft.channels.includes("email") ? "correo y " : ""}la aplicación.`)
     } catch (error) {
       onMessage(error.message || "Revisa el recordatorio.", "error")
       return
@@ -109,6 +115,33 @@ export function PersonalReminders({
               <option value="baja">Baja</option>
             </select>
           </label>
+          <label className="grid gap-1 text-sm font-medium text-[var(--color-ink)]">
+            Hora opcional
+            <input type="time" value={draft.dueTime} onChange={(event) => setDraft((current) => ({ ...current, dueTime: event.target.value }))} className="h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 outline-none focus:border-[var(--color-rose)]" />
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-[var(--color-ink)]">
+            Avisar
+            <select value={String(draft.leadMinutes)} onChange={(event) => setDraft((current) => ({ ...current, leadMinutes: Number(event.target.value) }))} className="h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 outline-none focus:border-[var(--color-rose)]">
+              <option value="0">En la fecha</option>
+              <option value="60">1 hora antes</option>
+              <option value="1440">1 día antes</option>
+              <option value="10080">1 semana antes</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-medium text-[var(--color-ink)]">
+            Repetición
+            <select value={draft.recurrence} onChange={(event) => setDraft((current) => ({ ...current, recurrence: event.target.value }))} className="h-11 rounded-lg border border-[var(--color-line)] bg-white px-3 outline-none focus:border-[var(--color-rose)]">
+              <option value="none">Ninguna</option>
+              <option value="monthly">Cada mes</option>
+              <option value="quarterly">Cada 3 meses</option>
+            </select>
+          </label>
+          <fieldset className="grid gap-2 sm:col-span-2">
+            <legend className="text-sm font-medium text-[var(--color-ink)]">Canales activos</legend>
+            <div className="flex flex-wrap gap-3 text-sm text-[var(--color-muted)]">
+              {[['app', 'Dentro de TurnoPro'], ['email', 'Correo']].map(([channel, label]) => <label key={channel} className="inline-flex items-center gap-2"><input type="checkbox" checked={draft.channels.includes(channel)} onChange={(event) => setDraft((current) => ({ ...current, channels: event.target.checked ? [...new Set([...current.channels, channel])] : current.channels.filter((item) => item !== channel) }))} />{label}</label>)}
+            </div>
+          </fieldset>
         </div>
 
         <button
@@ -119,6 +152,7 @@ export function PersonalReminders({
           {draft.id ? "Guardar cambios" : "Agregar"}
         </button>
         {draft.id ? <button type="button" onClick={() => setDraft(emptyReminder)} className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--color-line)] px-3 text-sm font-semibold text-[var(--color-ink)]"><X className="size-4" />Cancelar edición</button> : null}
+        {status ? <p className="mt-3 text-sm text-emerald-700" role="status">{status}</p> : null}
       </form>
 
       <div className="grid gap-3">
@@ -140,7 +174,7 @@ export function PersonalReminders({
               </p>
             </div>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setDraft({ ...reminder })} className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--color-line)] bg-white text-[var(--color-primary)]" title="Editar recordatorio"><Pencil className="size-4" /></button>
+              <button type="button" onClick={() => setDraft({ ...emptyReminder, ...reminder, channels: reminder.channels || ["app"], dueTime: reminder.dueTime || "", leadMinutes: reminder.leadMinutes || 0, recurrence: reminder.recurrence || "none" })} className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--color-line)] bg-white text-[var(--color-primary)]" title="Editar recordatorio"><Pencil className="size-4" /></button>
               <button type="button" onClick={() => onDelete(reminder.id)} className="grid size-9 shrink-0 place-items-center rounded-lg border border-red-200 bg-red-50 text-red-700" title="Eliminar"><Trash2 className="size-4" /></button>
             </div>
           </article>

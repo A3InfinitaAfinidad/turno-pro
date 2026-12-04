@@ -15,6 +15,12 @@ alter table public.notification_queue
   add column if not exists dedupe_key text,
   add column if not exists read_at timestamptz;
 
+alter table public.personal_reminders
+  add column if not exists due_time time,
+  add column if not exists lead_minutes integer not null default 0 check (lead_minutes in (0, 60, 1440, 10080)),
+  add column if not exists channels text[] not null default array['app']::text[],
+  add column if not exists recurrence text not null default 'none' check (recurrence in ('none', 'monthly', 'quarterly'));
+
 create unique index if not exists notification_queue_user_dedupe_idx
   on public.notification_queue (user_id, dedupe_key)
   where dedupe_key is not null;

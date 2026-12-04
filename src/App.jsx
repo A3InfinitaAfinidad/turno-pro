@@ -133,6 +133,7 @@ function TurnoWorkspace() {
           data={turnoData}
           storageMode={turnoData.storageMode}
           onImport={turnoData.importData}
+          onUpdateFreeSaturdayPlan={turnoData.updateFreeSaturdayPlan}
         />
       )
     }
