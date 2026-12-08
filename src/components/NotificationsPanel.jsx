@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Bell, Mail, Send } from "lucide-react"
-import { isEmailConfigured, sendEmailNotification } from "../services/emailService"
+import { emailProviderLabel, isEmailConfigured, sendEmailNotification } from "../services/emailService"
 import { formatFullDate, formatLongDate } from "../utils/date"
 import { applyCompensatoryRestRules } from "../utils/compensation"
 import { getBlockPeriod, getNextChange, getSaturdaySchedule, getWeekdaySchedule, getWeeklyRestDays } from "../utils/schedule"
@@ -175,7 +175,7 @@ export function NotificationsPanel({ settings, onUpdate, blocks, vacations = [],
             <Mail style={{ width: 20, height: 20 }} />
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <p style={{ fontSize: 16, fontWeight: 600, color: THEME.colors.textPrimary, margin: 0 }}>{isEmailConfigured ? "Correo backend disponible" : "Correo backend no configurado"}</p>
+            <p style={{ fontSize: 16, fontWeight: 600, color: THEME.colors.textPrimary, margin: 0 }}>{isEmailConfigured ? emailProviderLabel : "Correo no configurado"}</p>
             <p style={{ fontSize: 14, color: THEME.colors.textSecondary, margin: '6px 0 0 0' }}>{settings.email || "Correo pendiente"}</p>
           </div>
         </div>

@@ -1,35 +1,20 @@
-import { signInAnonymously } from "firebase/auth"
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore"
-import { auth, db, isFirebaseConfigured } from "../config/firebase"
-import { defaultAppData } from "../data/seedData"
+import { defaultAppData } from "../data/appDefaults"
+import { migrate } from "./dataMigration"
+import { loadAppSnapshot, saveAppSnapshot } from "./repositories/appRepository"
+import { getSession } from "./authService"
+import { isSupabaseConfigured, supabase } from "./supabaseClient"
 
 const STORAGE_KEY = "turnopro:fase1:v1"
-const FIRESTORE_DOC = ["turnopro", "itzel-miranda"]
 
-const cloneDefaultData = () => JSON.parse(JSON.stringify(defaultAppData))
+const cloneData = (data) => JSON.parse(JSON.stringify(data))
 
-const mergeWithDefaults = (storedData = {}) => {
-  const defaults = cloneDefaultData()
-
-  return {
-    ...defaults,
-    ...storedData,
-    shiftBlocks: storedData.shiftBlocks?.length
-      ? storedData.shiftBlocks
-      : defaults.shiftBlocks,
-    vacations: storedData.vacations?.length ? storedData.vacations : defaults.vacations,
-    personalReminders: storedData.personalReminders?.length
-      ? storedData.personalReminders
-      : defaults.personalReminders,
-    notificationSettings: {
-      ...defaults.notificationSettings,
-      ...storedData.notificationSettings,
-    },
-    profile: {
-      ...defaults.profile,
-      ...storedData.profile,
-    },
+const getInitialData = async () => {
+  if (import.meta.env.DEV) {
+    const { defaultAppData: developmentData } = await import("../dev/seedData")
+    return cloneData(developmentData)
   }
+
+  return cloneData(defaultAppData)
 }
 
 const withoutMeta = (data) => {
@@ -40,77 +25,69 @@ const withoutMeta = (data) => {
   return payload
 }
 
-const loadLocalData = (extra = {}) => {
+const loadLocalData = async (extra = {}) => {
   const stored = window.localStorage.getItem(STORAGE_KEY)
 
   if (!stored) {
-    const seeded = cloneDefaultData()
+    const seeded = await getInitialData()
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded))
-    return { ...seeded, storageMode: "local", seeded: true, ...extra }
-  }
-
-  return {
-    ...mergeWithDefaults(JSON.parse(stored)),
-    storageMode: "local",
-    seeded: false,
-    ...extra,
-  }
-}
-
-const ensureAuth = async () => {
-  if (!auth?.currentUser) {
-    await signInAnonymously(auth)
-  }
-}
-
-export const loadAppData = async () => {
-  if (!isFirebaseConfigured || !db) {
-    return loadLocalData()
+    return { ...seeded, storageMode: "local", seeded: import.meta.env.DEV, ...extra }
   }
 
   try {
-    await ensureAuth()
-    const ref = doc(db, ...FIRESTORE_DOC)
-    const snapshot = await getDoc(ref)
-
-    if (snapshot.exists()) {
-      return {
-        ...mergeWithDefaults(snapshot.data()),
-        storageMode: "firebase",
-        seeded: false,
-      }
+    const parsed = JSON.parse(stored)
+    return {
+      ...migrate(parsed, parsed?.appDataVersion),
+      storageMode: "local",
+      seeded: false,
+      ...extra,
     }
-
-    const seeded = cloneDefaultData()
-    await setDoc(ref, {
-      ...seeded,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    })
-
-    return { ...seeded, storageMode: "firebase", seeded: true }
-  } catch (error) {
-    return loadLocalData({ error: error.message })
+  } catch {
+    const backupKey = `${STORAGE_KEY}:corrupt:${Date.now()}`
+    window.localStorage.setItem(backupKey, stored)
+    const recovered = await getInitialData()
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(recovered))
+    return {
+      ...recovered,
+      storageMode: "local",
+      seeded: import.meta.env.DEV,
+      error: `No se pudieron leer los datos locales. Se creó un respaldo en ${backupKey}.`,
+      ...extra,
+    }
   }
+}
+
+const loadRemoteData = async () => {
+  const session = await getSession()
+  if (!session?.user) {
+    throw new Error("AUTH_REQUIRED")
+  }
+
+  const data = await loadAppSnapshot(supabase, session.user)
+  return { ...data, storageMode: "supabase", seeded: false }
+}
+
+export const loadAppData = async () => {
+  if (!isSupabaseConfigured || !supabase) {
+    return loadLocalData()
+  }
+
+  return loadRemoteData()
 }
 
 export const saveAppData = async (data) => {
   const payload = withoutMeta(data)
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
 
-  if (!isFirebaseConfigured || !db) {
+  if (!isSupabaseConfigured || !supabase) {
     return { storageMode: "local" }
   }
 
-  await ensureAuth()
-  await setDoc(
-    doc(db, ...FIRESTORE_DOC),
-    {
-      ...payload,
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true },
-  )
+  const session = await getSession()
+  if (!session?.user) {
+    throw new Error("AUTH_REQUIRED")
+  }
 
-  return { storageMode: "firebase" }
+  await saveAppSnapshot(supabase, session.user, payload)
+  return { storageMode: "supabase" }
 }

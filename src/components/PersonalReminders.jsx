@@ -17,6 +17,13 @@ const emptyReminder = {
   recurrence: "none",
 }
 
+const getChannelLabel = (channels = []) => {
+  const labels = []
+  if (channels.includes("app")) labels.push("TurnoPro")
+  if (channels.includes("email")) labels.push("correo")
+  return labels.length ? labels.join(" y ") : "sin canal"
+}
+
 export function PersonalReminders({
   reminders,
   onSave,
@@ -43,7 +50,7 @@ export function PersonalReminders({
 
     try {
       onSave(reminderSchema.parse(draft))
-      setStatus(`Te avisaremos ${draft.dueDate ? `el ${draft.dueDate}` : "cuando corresponda"} por ${draft.channels.includes("email") ? "correo y " : ""}la aplicación.`)
+      setStatus(`Te avisaremos ${draft.dueDate ? `el ${draft.dueDate}` : "cuando corresponda"} por ${getChannelLabel(draft.channels)}.`)
     } catch (error) {
       onMessage(error.message || "Revisa el recordatorio.", "error")
       return
@@ -170,7 +177,7 @@ export function PersonalReminders({
                 {reminder.title}
               </h2>
               <p className="truncate text-sm text-[var(--color-muted)]">
-                {reminder.category} · {reminder.dueDate ? formatShortDate(reminder.dueDate) : "Sin fecha"} · {reminder.priority}
+                {reminder.category} · {reminder.dueDate ? formatShortDate(reminder.dueDate) : "Sin fecha"} · {reminder.priority} · {getChannelLabel(reminder.channels)}
               </p>
             </div>
             <div className="flex gap-2">

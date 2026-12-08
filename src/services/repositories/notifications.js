@@ -12,7 +12,7 @@ const toNotification = (row) => ({
 })
 
 export const listNotifications = async (client, userId) => {
-  const { data, error } = await client.from("notification_queue").select("*").eq("user_id", userId).eq("channel", "app").order("created_at", { ascending: false }).limit(100)
+  const { data, error } = await client.from("notification_queue").select("*").eq("user_id", userId).eq("channel", "app").eq("status", "sent").order("created_at", { ascending: false }).limit(100)
   if (error) throw error
   return data.map(toNotification)
 }

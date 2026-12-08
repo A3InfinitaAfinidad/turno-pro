@@ -15,6 +15,7 @@
     "imports:show": "node scripts/showSql.mjs supabase/migrations/20261203000200_schedule_imports.sql"
   },
   "dependencies": {
+    "@emailjs/browser": "^5.0.3",
     "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.3.0",
     "clsx": "^2.1.1",

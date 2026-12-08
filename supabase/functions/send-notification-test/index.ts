@@ -33,7 +33,17 @@ Deno.serve(async (request) => {
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from, to: [toEmail], subject, text: message }),
   })
-  if (!response.ok) return json({ error: `El proveedor de correo respondió ${response.status}.` }, 502)
+  if (!response.ok) {
+    const providerBody = await response.text()
+    let providerMessage = "Revisa la clave, el remitente y el dominio en Resend."
+    try {
+      const parsed = JSON.parse(providerBody)
+      providerMessage = parsed.message || parsed.name || providerMessage
+    } catch {
+      // Mantiene un mensaje útil si Resend no devuelve JSON.
+    }
+    return json({ error: `Resend (${response.status}): ${providerMessage}` }, 502)
+  }
 
   await userClient.from("notification_queue").insert({ user_id: authData.user.id, kind: "manual_test", payload: { ...payload, to_email: toEmail, title: subject, message }, scheduled_for: new Date().toISOString(), status: "sent", channel: "email", sent_at: new Date().toISOString() })
   return json({ sent: true, simulated: false, message: "Correo enviado." })

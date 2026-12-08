@@ -1,0 +1,123 @@
+/* TurnoPro Color System - Explicit Utility Classes */
+
+/* Primary Action Colors */
+.btn-primary {
+  background-color: #0476D9;
+  color: #FFFFFF;
+}
+
+.btn-primary:hover {
+  background-color: #328BD9;
+}
+
+.text-primary {
+  color: #0476D9;
+}
+
+.bg-primary {
+  background-color: #0476D9;
+}
+
+.border-primary {
+  border-color: #0476D9;
+}
+
+/* Secondary Colors */
+.btn-secondary {
+  background-color: #328BD9;
+  color: #FFFFFF;
+}
+
+.text-secondary {
+  color: #328BD9;
+}
+
+.bg-secondary {
+  background-color: #328BD9;
+}
+
+/* Accent Colors */
+.text-accent {
+  color: #22B7F2;
+}
+
+.bg-accent {
+  background-color: #22B7F2;
+}
+
+.bg-accent-light {
+  background-color: rgba(34, 183, 242, 0.1);
+}
+
+.border-accent {
+  border-color: #22B7F2;
+}
+
+/* Warning/Alert Colors */
+.text-warning {
+  color: #F27405;
+}
+
+.bg-warning {
+  background-color: #F27405;
+}
+
+.bg-warning-light {
+  background-color: rgba(242, 116, 5, 0.1);
+}
+
+.border-warning {
+  border-color: #F27405;
+}
+
+/* Surface/Background */
+.bg-surface {
+  background-color: #FFFFFF;
+}
+
+.bg-surface-light {
+  background-color: #F2F2F2;
+}
+
+.border-surface {
+  border-color: #F2F2F2;
+}
+
+/* Text Colors */
+.text-ink {
+  color: #1A1A1A;
+}
+
+.text-muted {
+  color: #6B7280;
+}
+
+.text-secondary-muted {
+  color: #6B7280;
+}
+
+/* Background utility variants */
+.bg-rose-light {
+  background-color: rgba(4, 118, 217, 0.1);
+}
+
+.bg-warning-light-alt {
+  background-color: rgba(242, 116, 5, 0.1);
+}
+
+.bg-accent-light-alt {
+  background-color: rgba(34, 183, 242, 0.1);
+}
+
+/* Border utility variants */
+.border-rose-light {
+  border-color: rgba(4, 118, 217, 0.2);
+}
+
+.border-warning-light {
+  border-color: rgba(242, 116, 5, 0.2);
+}
+
+.border-accent-light {
+  border-color: rgba(34, 183, 242, 0.2);
+}

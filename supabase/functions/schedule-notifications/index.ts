@@ -7,6 +7,22 @@ const localDate = (date: Date, timeZone = "America/Panama") => new Intl.DateTime
   timeZone, year: "numeric", month: "2-digit", day: "2-digit",
 }).format(date)
 
+const dateLabel = (value: string) => {
+  const label = new Intl.DateTimeFormat("es-PA", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T12:00:00Z`))
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
+const timeLabel = (value: string | null) => {
+  if (!value) return "Por confirmar"
+  const [hourText, minute] = value.slice(0, 5).split(":")
+  const hour = Number(hourText)
+  const suffix = hour >= 12 ? "p. m." : "a. m."
+  const normalized = hour % 12 || 12
+  return `${normalized}:${minute} ${suffix}`
+}
+
+const timeRange = (start: string | null, end: string | null) => start && end ? `${timeLabel(start)} - ${timeLabel(end)}` : "Por confirmar"
+
 const addNotification = async ({ userId, kind, payload, scheduledFor, channel, dedupeKey }) => {
   const { error } = await supabase.from("notification_queue").upsert({
     user_id: userId,
@@ -33,12 +49,44 @@ Deno.serve(async (request) => {
   for (const profile of profiles || []) {
     const today = localDate(now, profile.timezone || "America/Panama")
     const tomorrow = localDate(new Date(now.getTime() + 24 * 60 * 60 * 1000), profile.timezone || "America/Panama")
-    const [{ data: settings }, { data: reminders }, { data: vacations }, { data: freeSaturdays }] = await Promise.all([
+    const [{ data: settings }, { data: reminders }, { data: vacations }, { data: freeSaturdays }, { data: shiftBlocks }] = await Promise.all([
       supabase.from("notification_settings").select("*").eq("user_id", profile.id).maybeSingle(),
       supabase.from("personal_reminders").select("*").eq("user_id", profile.id).eq("done", false).lte("due_date", tomorrow),
       supabase.from("vacations").select("*").eq("user_id", profile.id),
       supabase.from("free_saturdays").select("*").eq("user_id", profile.id).in("status", ["confirmed", "estimated"]),
+      supabase.from("shift_blocks").select("*").eq("user_id", profile.id).order("start_date", { ascending: true }),
     ])
+
+    if (settings?.shift_changes && settings.email) {
+      const upcomingBlock = (shiftBlocks || []).find((block) => block.start_date > today)
+      const leadDays = Math.max(1, Math.ceil(Number(settings.lead_hours || 24) / 24))
+      const daysUntil = upcomingBlock
+        ? Math.round((new Date(`${upcomingBlock.start_date}T12:00:00Z`).getTime() - new Date(`${today}T12:00:00Z`).getTime()) / 86400000)
+        : null
+      if (upcomingBlock && daysUntil === leadDays) {
+        const payload = {
+          title: `TurnoPro: próximo turno inicia el ${dateLabel(upcomingBlock.start_date)}`,
+          message: [
+            "Hola Itzel,",
+            `Tu próximo turno de trabajo en Banco General inicia el ${dateLabel(upcomingBlock.start_date)} y finaliza el ${dateLabel(upcomingBlock.end_date)}.`,
+            "",
+            "Este es tu próximo horario de dos semanas:",
+            "",
+            `${upcomingBlock.name}:`,
+            `Lunes a viernes: ${timeRange(upcomingBlock.weekday_start, upcomingBlock.weekday_end)}`,
+            `Sábado: ${upcomingBlock.saturday_mode === "worked" ? timeRange(upcomingBlock.saturday_start, upcomingBlock.saturday_end) : "Libre"}`,
+            `Domingo: ${upcomingBlock.sunday_mode === "worked" ? "Trabajado" : "Libre"}`,
+            "",
+            "Consulta el calendario en tu aplicación TurnoPro.",
+          ].join("\n"),
+          to_email: settings.email,
+          block: upcomingBlock.name,
+        }
+        await addNotification({ userId: profile.id, kind: "next_shift", payload, scheduledFor: now.toISOString(), channel: "app", dedupeKey: `next_shift:app:${upcomingBlock.id}:${leadDays}` })
+        await addNotification({ userId: profile.id, kind: "next_shift", payload, scheduledFor: now.toISOString(), channel: "email", dedupeKey: `next_shift:email:${upcomingBlock.id}:${leadDays}` })
+        created += 2
+      }
+    }
 
     if (settings?.personal) {
       for (const reminder of reminders || []) {

@@ -34,6 +34,8 @@
 - Los recordatorios personales admiten hora opcional, anticipación de 0/1 hora/1 día/1 semana, repetición y canales app/correo. Push no se ofrece como activo hasta completar la suscripción PWA.
 - `schedule-notifications` y `send-notifications` requieren `TURNOPRO_CRON_SECRET`. La activación de `pg_cron`/`pg_net` es un paso manual del despliegue y no se ejecuta automáticamente desde el cliente.
 - La cuenta gratuita de Supabase puede pausar proyectos inactivos; mientras el proyecto esté pausado, pg_cron no genera avisos. Esto debe aparecer en el runbook antes de prometer alertas automáticas.
+- El correo manual y el despachador automático pueden usar EmailJS Free. El despachador recibe `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID` y `EMAILJS_PUBLIC_KEY` como Secrets de Supabase, y mantiene Resend como respaldo.
+- El aviso de próximo turno se prepara cuando falta el intervalo configurado, que por defecto es un día, con el horario completo del bloque siguiente.
 
 ### Activación manual de Fase B
 
