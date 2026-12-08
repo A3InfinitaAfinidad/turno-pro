@@ -18,4 +18,10 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    files: ['scripts/**/*.mjs', 'src/testSupabase.js'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
 ])

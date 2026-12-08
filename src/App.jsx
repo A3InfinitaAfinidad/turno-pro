@@ -1,32 +1,80 @@
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { AppHeader } from "./components/AppHeader"
 import { AppNavigation } from "./components/AppNavigation"
+import { AuthGate } from "./components/AuthGate"
 import { CalendarMonth } from "./components/CalendarMonth"
 import { Dashboard } from "./components/Dashboard"
 import { NotificationsPanel } from "./components/NotificationsPanel"
 import { PersonalReminders } from "./components/PersonalReminders"
+import { SettingsPanel } from "./components/SettingsPanel"
+import { ScheduleImportPanel } from "./components/ScheduleImportPanel"
 import { ShiftBlockForm } from "./components/ShiftBlockForm"
 import { VacationsPanel } from "./components/VacationsPanel"
+import { ToastViewport } from "./components/ToastViewport"
 import { useTurnoData } from "./hooks/useTurnoData"
+import { THEME } from "./components/ThemeStyles"
 
-function App() {
+function TurnoWorkspace() {
   const [activeSection, setActiveSection] = useState("inicio")
+  const [isImportOpen, setIsImportOpen] = useState(false)
+  const [toasts, setToasts] = useState([])
+  const [pendingDelete, setPendingDelete] = useState(null)
   const turnoData = useTurnoData()
+
+  const dismissToast = useCallback((id) => setToasts((current) => current.filter((toast) => toast.id !== id)), [])
+  const notify = useCallback((message, kind = "status") => {
+    const id = `${Date.now()}-${Math.random()}`
+    setToasts((current) => [...current, { id, message, kind }])
+    window.setTimeout(() => dismissToast(id), 5000)
+  }, [dismissToast])
+  const deleteWithUndo = useCallback((item, remove, restore, label) => {
+    remove(item.id)
+    const id = `${Date.now()}-${Math.random()}`
+    setToasts((current) => [...current, { id, message: `${label} eliminado.`, actionLabel: "Deshacer", action: () => restore(item) }])
+    window.setTimeout(() => dismissToast(id), 8000)
+  }, [dismissToast])
+
+  const deleteVacationWithUndo = (id) => {
+    const vacation = turnoData.vacations.find((item) => item.id === id)
+    if (vacation) deleteWithUndo(vacation, turnoData.deleteVacation, turnoData.saveVacation, "Vacación")
+  }
+
+  const deleteReminderWithUndo = (id) => {
+    const reminder = turnoData.personalReminders.find((item) => item.id === id)
+    if (reminder) deleteWithUndo(reminder, turnoData.deletePersonalReminder, turnoData.savePersonalReminder, "Recordatorio")
+  }
+
+  const requestDeleteShift = (id) => {
+    const block = turnoData.shiftBlocks.find((item) => item.id === id)
+    if (block) setPendingDelete(block)
+  }
+
+  const confirmDeleteShift = () => {
+    if (!pendingDelete) return
+    deleteWithUndo(pendingDelete, turnoData.deleteShiftBlock, turnoData.saveShiftBlock, "Período")
+    setPendingDelete(null)
+  }
 
   const renderSection = () => {
     if (turnoData.loading) {
       return (
-        <div className="rounded-lg border border-[var(--color-line)] bg-white/80 p-6 shadow-[var(--shadow-soft)]">
-          <div className="h-4 w-28 rounded-full bg-stone-200" />
-          <div className="mt-5 h-9 w-3/4 rounded-full bg-stone-200" />
-          <div className="mt-3 h-4 w-full rounded-full bg-stone-100" />
-          <div className="mt-2 h-4 w-2/3 rounded-full bg-stone-100" />
+        <div style={{ borderRadius: 12, border: `1px solid #FDE68A`, backgroundColor: '#FFFBEB', padding: 24, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+          <div style={{ height: 16, width: 160, borderRadius: 9999, backgroundColor: '#E5E7EB' }} />
+          <div style={{ marginTop: 20, height: 36, width: '75%', borderRadius: 9999, backgroundColor: '#E5E7EB' }} />
+          <div style={{ marginTop: 12, height: 16, width: '100%', borderRadius: 9999, backgroundColor: '#F3F4F6' }} />
+          <div style={{ marginTop: 8, height: 16, width: '66%', borderRadius: 9999, backgroundColor: '#F3F4F6' }} />
         </div>
       )
     }
 
     if (activeSection === "calendario") {
-      return <CalendarMonth blocks={turnoData.shiftBlocks} />
+      return (
+        <CalendarMonth
+          blocks={turnoData.shiftBlocks}
+          vacations={turnoData.vacations}
+          freeSaturdayPlan={turnoData.freeSaturdayPlan}
+        />
+      )
     }
 
     if (activeSection === "bloques") {
@@ -34,7 +82,9 @@ function App() {
         <ShiftBlockForm
           blocks={turnoData.shiftBlocks}
           onSave={turnoData.saveShiftBlock}
-          onDelete={turnoData.deleteShiftBlock}
+          onDelete={requestDeleteShift}
+          onMessage={notify}
+          onImportSchedule={() => setIsImportOpen(true)}
         />
       )
     }
@@ -44,7 +94,8 @@ function App() {
         <VacationsPanel
           vacations={turnoData.vacations}
           onSave={turnoData.saveVacation}
-          onDelete={turnoData.deleteVacation}
+          onDelete={deleteVacationWithUndo}
+          onMessage={notify}
         />
       )
     }
@@ -54,8 +105,9 @@ function App() {
         <PersonalReminders
           reminders={turnoData.personalReminders}
           onSave={turnoData.savePersonalReminder}
-          onDelete={turnoData.deletePersonalReminder}
+          onDelete={deleteReminderWithUndo}
           onToggle={turnoData.togglePersonalReminder}
+          onMessage={notify}
         />
       )
     }
@@ -66,6 +118,22 @@ function App() {
           settings={turnoData.notificationSettings}
           onUpdate={turnoData.updateNotificationSettings}
           blocks={turnoData.shiftBlocks}
+          vacations={turnoData.vacations}
+          notificationQueue={turnoData.notificationQueue}
+          freeSaturdays={turnoData.freeSaturdays}
+          onMarkNotificationRead={turnoData.markNotificationRead}
+          onSaveFreeSaturday={turnoData.saveFreeSaturday}
+        />
+      )
+    }
+
+    if (activeSection === "configuracion") {
+      return (
+        <SettingsPanel
+          data={turnoData}
+          storageMode={turnoData.storageMode}
+          onImport={turnoData.importData}
+          onUpdateFreeSaturdayPlan={turnoData.updateFreeSaturdayPlan}
         />
       )
     }
@@ -74,25 +142,55 @@ function App() {
       <Dashboard
         blocks={turnoData.shiftBlocks}
         vacations={turnoData.vacations}
+        freeSaturdayPlan={turnoData.freeSaturdayPlan}
         notificationSettings={turnoData.notificationSettings}
+        onNavigate={setActiveSection}
+        onImportSchedule={() => setIsImportOpen(true)}
       />
     )
   }
 
   return (
-    <div className="min-h-screen pb-24 md:pb-8">
-      <AppHeader profile={turnoData.profile} storageMode={turnoData.storageMode} />
+    <div style={{ minHeight: '100vh', paddingBottom: 48, backgroundColor: THEME.colors.surfaceLight }}>
+      <AppHeader profile={turnoData.profile} storageMode={turnoData.storageMode} saveState={turnoData.saveState} onRetrySave={turnoData.retrySave} />
       <AppNavigation activeSection={activeSection} onChange={setActiveSection} />
 
-      <main className="mx-auto w-full max-w-5xl px-4 py-4 sm:px-6 lg:px-8">
+      <main style={{ marginInline: 'auto', width: '100%', maxWidth: 1024, paddingInline: 16, paddingTop: 16, paddingBottom: 24 }}>
         {turnoData.error ? (
-          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+          <div style={{ marginBottom: 16, borderRadius: 12, border: '1px solid #FDE68A', backgroundColor: '#FFFBEB', padding: 12, fontSize: 14, fontWeight: 600, color: '#92400E' }}>
             {turnoData.error}
           </div>
         ) : null}
         {renderSection()}
       </main>
+      <ScheduleImportPanel
+        open={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        existingBlocks={turnoData.shiftBlocks}
+        onConfirm={turnoData.importShiftBlocks}
+      />
+      <ToastViewport toasts={toasts} onDismiss={dismissToast} />
+      {pendingDelete ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-4" role="presentation">
+          <section role="dialog" aria-modal="true" aria-labelledby="delete-period-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+            <h2 id="delete-period-title" className="font-poppins text-xl font-semibold text-[var(--color-ink)]">¿Eliminar este período?</h2>
+            <p className="mt-2 text-sm text-[var(--color-muted)]">Se quitará <strong>{pendingDelete.name}</strong> de tu agenda. Podrás deshacerlo durante 8 segundos después de confirmar.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setPendingDelete(null)} className="h-10 rounded-lg border border-[var(--color-line)] px-4 text-sm font-semibold text-[var(--color-ink)]">Cancelar</button>
+              <button type="button" onClick={confirmDeleteShift} className="h-10 rounded-lg bg-red-600 px-4 text-sm font-semibold text-white">Eliminar período</button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
+  )
+}
+
+function App() {
+  return (
+    <AuthGate>
+      <TurnoWorkspace />
+    </AuthGate>
   )
 }
 

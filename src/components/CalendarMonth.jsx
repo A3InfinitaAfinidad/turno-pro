@@ -7,34 +7,40 @@ import { getDayStatus, getFocusBlock } from "../utils/schedule"
 const weekDays = ["L", "M", "X", "J", "V", "S", "D"]
 
 const statusClasses = {
-  empty: "border-stone-100 bg-white/45 text-stone-400",
-  weekday: "border-rose-200 bg-rose-50 text-rose-900",
-  "saturday-worked": "border-amber-200 bg-amber-50 text-amber-900",
-  "saturday-free": "border-emerald-200 bg-emerald-50 text-emerald-900",
-  "sunday-worked": "border-purple-200 bg-purple-50 text-purple-900",
-  "sunday-free": "border-teal-200 bg-teal-50 text-teal-900",
-  compensatory: "border-sky-200 bg-sky-50 text-sky-900",
+  empty: "border-[var(--color-line)] bg-white/45 text-[var(--color-muted)]",
+  pending: "border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-text-secondary)]",
+  weekday: "border-[var(--color-rose)]/20 bg-[var(--color-rose)]/10 text-[var(--color-rose)]",
+  "saturday-worked": "border-[var(--color-warning)]/20 bg-[var(--color-warning)]/10 text-[var(--color-warning)]",
+  "saturday-free": "border-[var(--color-accent)]/20 bg-[var(--color-accent)]/10 text-[var(--color-accent)]",
+  "sunday-worked": "border-[var(--color-warning)]/30 bg-[var(--color-warning)]/10 text-[var(--color-warning)]",
+  "sunday-free": "border-[var(--color-accent)]/20 bg-[var(--color-accent)]/10 text-[var(--color-accent)]",
+  compensatory: "border-emerald-400/40 bg-emerald-50 text-emerald-700",
+  vacation: "border-[var(--color-warning)]/20 bg-[var(--color-warning)]/10 text-[var(--color-warning)]",
 }
 
 const shortLabels = {
   empty: "",
+  pending: "Pend",
   weekday: "L-V",
   "saturday-worked": "Sáb",
   "saturday-free": "Libre",
   "sunday-worked": "Dom",
   "sunday-free": "Libre",
-  compensatory: "Comp",
+  compensatory: "Descanso",
+  vacation: "Vac",
 }
 
 const legend = [
   ["weekday", "Turno L-V"],
+  ["pending", "Por confirmar"],
   ["saturday-worked", "Sábado trabajado"],
   ["saturday-free", "Sábado libre"],
   ["sunday-worked", "Domingo trabajado"],
-  ["compensatory", "Compensatorio"],
+  ["vacation", "Vacaciones"],
+  ["compensatory", "Día libre compensatorio"],
 ]
 
-export function CalendarMonth({ blocks }) {
+export function CalendarMonth({ blocks, vacations, freeSaturdayPlan }) {
   const focusBlock = useMemo(() => getFocusBlock(blocks), [blocks])
   const [monthDate, setMonthDate] = useState(() =>
     focusBlock ? parseDate(focusBlock.startDate) : new Date(),
@@ -46,7 +52,7 @@ export function CalendarMonth({ blocks }) {
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-[var(--color-rose)]">Calendario</p>
-          <h1 className="font-serif text-3xl font-semibold capitalize text-[var(--color-ink)]">
+          <h1 className="font-poppins text-3xl font-semibold capitalize text-[var(--color-ink)]">
             {formatMonthTitle(monthDate)}
           </h1>
         </div>
@@ -83,7 +89,7 @@ export function CalendarMonth({ blocks }) {
         </div>
         <div className="grid grid-cols-7 gap-1">
           {monthDays.map((day) => {
-            const status = getDayStatus(day.date, blocks)
+            const status = getDayStatus(day.date, blocks, vacations, freeSaturdayPlan)
 
             return (
               <div
@@ -100,6 +106,8 @@ export function CalendarMonth({ blocks }) {
                   <span className="text-sm font-semibold">{day.date.getDate()}</span>
                   {status.block ? (
                     <span className="truncate text-[10px] font-bold">{status.block.name}</span>
+                  ) : status.vacation ? (
+                    <span className="truncate text-[10px] font-bold">Agosto</span>
                   ) : null}
                 </div>
                 {shortLabels[status.type] ? (

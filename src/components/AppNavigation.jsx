@@ -1,19 +1,20 @@
-import { Bell, Briefcase, CalendarDays, CheckCircle, Home, Mail, Plane } from "lucide-react"
+import { Bell, Briefcase, CalendarDays, CheckCircle, Home, Mail, Plane, Settings } from "lucide-react"
 import clsx from "clsx"
 
 const items = [
   { id: "inicio", label: "Inicio", icon: Home },
   { id: "calendario", label: "Calendario", icon: CalendarDays },
-  { id: "bloques", label: "Bloques", icon: Briefcase },
+  { id: "bloques", label: "Períodos", icon: Briefcase },
   { id: "vacaciones", label: "Vacaciones", icon: Plane },
   { id: "personal", label: "Personal", icon: CheckCircle },
   { id: "correo", label: "Correo", icon: Mail, fallbackIcon: Bell },
+  { id: "configuracion", label: "Configuración", icon: Settings },
 ]
 
 export function AppNavigation({ activeSection, onChange }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-line)] bg-white/95 px-2 py-2 shadow-[0_-12px_35px_rgba(70,47,35,0.10)] backdrop-blur md:sticky md:top-0 md:mx-auto md:mb-3 md:mt-1 md:max-w-5xl md:rounded-lg md:border md:px-3 md:shadow-sm">
-      <div className="mx-auto grid max-w-5xl grid-cols-6 gap-1">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-line)] bg-white/95 px-2 py-2 shadow-[0_-12px_35px_rgba(4,118,217,0.10)] backdrop-blur md:sticky md:top-0 md:mx-auto md:mb-3 md:mt-1 md:max-w-5xl md:rounded-lg md:border md:px-3 md:shadow-sm">
+      <div className="mx-auto grid max-w-5xl grid-cols-7 gap-1">
         {items.map((item) => {
           const Icon = item.icon || item.fallbackIcon
           const isActive = activeSection === item.id

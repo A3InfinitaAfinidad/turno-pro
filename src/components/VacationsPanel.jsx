@@ -1,6 +1,7 @@
-import { Plane, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plane, Plus, Trash2, X } from "lucide-react"
 import { useMemo, useState } from "react"
-import { businessDaysUntil, daysUntil, formatDateRange } from "../utils/date"
+import { formatFullDate, getVacationStats } from "../utils/date"
+import { vacationSchema, validateDateRange } from "../schemas/appSchemas"
 
 const emptyVacation = {
   id: "",
@@ -11,7 +12,7 @@ const emptyVacation = {
   notes: "",
 }
 
-export function VacationsPanel({ vacations, onSave, onDelete }) {
+export function VacationsPanel({ vacations, onSave, onDelete, onMessage = () => {} }) {
   const [draft, setDraft] = useState(emptyVacation)
   const sortedVacations = useMemo(
     () => [...vacations].sort((left, right) => left.startDate.localeCompare(right.startDate)),
@@ -35,17 +36,14 @@ export function VacationsPanel({ vacations, onSave, onDelete }) {
   const handleSubmit = (event) => {
     event.preventDefault()
 
-    if (!draft.startDate || !draft.endDate) {
-      window.alert("Agrega el inicio y fin de vacaciones.")
+    try {
+      const validated = vacationSchema.parse(draft)
+      validateDateRange(validated.startDate, validated.endDate)
+      onSave(validated)
+    } catch (error) {
+      onMessage(error.message || "Revisa los datos de vacaciones.", "error")
       return
     }
-
-    if (draft.startDate > draft.endDate) {
-      window.alert("La fecha de inicio no puede ser posterior a la fecha de fin.")
-      return
-    }
-
-    onSave(draft)
     setDraft(emptyVacation)
   }
 
@@ -53,7 +51,7 @@ export function VacationsPanel({ vacations, onSave, onDelete }) {
     <section className="space-y-4">
       <div>
         <p className="text-sm font-semibold text-[var(--color-rose)]">Vacaciones</p>
-        <h1 className="font-serif text-3xl font-semibold text-[var(--color-ink)]">
+        <h1 className="font-poppins text-3xl font-semibold text-[var(--color-ink)]">
           Descansos y avisos
         </h1>
       </div>
@@ -122,9 +120,10 @@ export function VacationsPanel({ vacations, onSave, onDelete }) {
           type="submit"
           className="mt-4 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[var(--color-rose)] px-4 text-sm font-semibold text-white"
         >
-          <Plus className="size-4" />
-          Registrar
+          {draft.id ? <Pencil className="size-4" /> : <Plus className="size-4" />}
+          {draft.id ? "Guardar cambios" : "Registrar"}
         </button>
+        {draft.id ? <button type="button" onClick={() => setDraft(emptyVacation)} className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--color-line)] px-3 text-sm font-semibold text-[var(--color-ink)]"><X className="size-4" />Cancelar edición</button> : null}
       </form>
 
       <div className="grid gap-3">
@@ -134,41 +133,45 @@ export function VacationsPanel({ vacations, onSave, onDelete }) {
               key={vacation.id}
               className="rounded-lg border border-[var(--color-line)] bg-white/80 p-4 shadow-sm"
             >
+              {(() => {
+                const stats = getVacationStats(vacation)
+                return (
+                  <>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex gap-3">
-                  <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+                  <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--color-accent)]/10 text-[var(--color-accent)]">
                     <Plane className="size-5" />
                   </div>
                   <div>
                     <h2 className="font-semibold text-[var(--color-ink)]">{vacation.label}</h2>
                     <p className="text-sm text-[var(--color-muted)]">
-                      {formatDateRange(vacation.startDate, vacation.endDate)}
+                      {formatFullDate(vacation.startDate)} - {formatFullDate(vacation.endDate)}
                     </p>
+                    <p className="mt-1 text-xs font-semibold text-[var(--color-rose)]">{stats.statusLabel}</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onDelete(vacation.id)}
-                  className="grid size-9 shrink-0 place-items-center rounded-lg border border-red-200 bg-red-50 text-red-700"
-                  title="Eliminar"
-                >
-                  <Trash2 className="size-4" />
-                </button>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setDraft({ ...vacation, reminders: vacation.reminders || [] })} className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--color-line)] bg-white text-[var(--color-primary)]" title="Editar vacaciones"><Pencil className="size-4" /></button>
+                  <button type="button" onClick={() => onDelete(vacation.id)} className="grid size-9 shrink-0 place-items-center rounded-lg border border-red-200 bg-red-50 text-red-700" title="Eliminar"><Trash2 className="size-4" /></button>
+                </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <div className="rounded-lg bg-[var(--color-ivory)] p-3">
                   <p className="text-xs font-medium text-[var(--color-muted)]">Días calendario</p>
                   <p className="text-lg font-semibold text-[var(--color-ink)]">
-                    {Math.max(0, daysUntil(vacation.startDate))}
+                    {stats.calendarDays}
                   </p>
                 </div>
                 <div className="rounded-lg bg-[var(--color-ivory)] p-3">
                   <p className="text-xs font-medium text-[var(--color-muted)]">Días hábiles</p>
                   <p className="text-lg font-semibold text-[var(--color-ink)]">
-                    {businessDaysUntil(vacation.startDate)}
+                    {stats.businessDays}
                   </p>
                 </div>
               </div>
+                  </>
+                )
+              })()}
             </article>
           ))
         ) : (
