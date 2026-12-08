@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { LogIn, Mail, UserPlus } from "lucide-react"
+import { Eye, EyeOff, LogIn, Mail, UserPlus } from "lucide-react"
 import { resetPassword, sendMagicLink, signIn, signUp } from "../services/authService"
 
 export function AuthScreen({ initialError = "" }) {
@@ -7,6 +7,7 @@ export function AuthScreen({ initialError = "" }) {
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [status, setStatus] = useState("")
   const [error, setError] = useState(initialError)
   const [busy, setBusy] = useState(false)
@@ -100,7 +101,25 @@ export function AuthScreen({ initialError = "" }) {
           </label>
           <label className="grid gap-1 text-sm font-medium text-[var(--color-ink)]">
             Contraseña
-            <input type="password" minLength={6} value={password} onChange={(event) => setPassword(event.target.value)} required className="h-11 rounded-lg border border-[var(--color-line)] px-3 outline-none focus:border-[var(--color-rose)]" />
+            <span className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                minLength={6}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                className="h-11 w-full rounded-lg border border-[var(--color-line)] px-3 pr-11 outline-none focus:border-[var(--color-rose)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                title={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+                className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-[var(--color-muted)] hover:bg-[var(--color-ivory)] hover:text-[var(--color-ink)]"
+              >
+                {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </span>
           </label>
           <button type="submit" disabled={busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[var(--color-rose)] px-4 text-sm font-semibold text-white disabled:opacity-60">
             {mode === "signin" ? <LogIn className="size-4" /> : <UserPlus className="size-4" />}
