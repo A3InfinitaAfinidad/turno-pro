@@ -13,6 +13,7 @@ import { VacationsPanel } from "./components/VacationsPanel"
 import { ToastViewport } from "./components/ToastViewport"
 import { useTurnoData } from "./hooks/useTurnoData"
 import { THEME } from "./components/ThemeStyles"
+import { signOut } from "./services/authService"
 
 function TurnoWorkspace() {
   const [activeSection, setActiveSection] = useState("inicio")
@@ -152,7 +153,7 @@ function TurnoWorkspace() {
 
   return (
     <div style={{ minHeight: '100vh', paddingBottom: 48, backgroundColor: THEME.colors.surfaceLight }}>
-      <AppHeader profile={turnoData.profile} storageMode={turnoData.storageMode} saveState={turnoData.saveState} onRetrySave={turnoData.retrySave} />
+      <AppHeader profile={turnoData.profile} storageMode={turnoData.storageMode} saveState={turnoData.saveState} onRetrySave={turnoData.retrySave} onSignOut={signOut} />
       <AppNavigation activeSection={activeSection} onChange={setActiveSection} />
 
       <main style={{ marginInline: 'auto', width: '100%', maxWidth: 1024, paddingInline: 16, paddingTop: 16, paddingBottom: 24 }}>
