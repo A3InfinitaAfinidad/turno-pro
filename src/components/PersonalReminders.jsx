@@ -1,6 +1,7 @@
 import { CheckCircle, Circle, Pencil, Plus, Trash2, X } from "lucide-react"
 import clsx from "clsx"
 import { useMemo, useState } from "react"
+import { addDays, parseISO } from "date-fns"
 import { formatShortDate } from "../utils/date"
 import { reminderSchema } from "../schemas/appSchemas"
 
@@ -22,6 +23,25 @@ const getChannelLabel = (channels = []) => {
   if (channels.includes("app")) labels.push("TurnoPro")
   if (channels.includes("email")) labels.push("correo")
   return labels.length ? labels.join(" y ") : "sin canal"
+}
+
+const getReminderNotice = (date, leadMinutes, channels) => {
+  const channelLabel = getChannelLabel(channels)
+  const dateLabel = formatShortDate(date)
+
+  if (leadMinutes === 1440) {
+    return `Te avisaremos 1 día antes, el ${formatShortDate(addDays(parseISO(date), -1))}, por ${channelLabel}.`
+  }
+
+  if (leadMinutes === 10080) {
+    return `Te avisaremos 1 semana antes, el ${formatShortDate(addDays(parseISO(date), -7))}, por ${channelLabel}.`
+  }
+
+  if (leadMinutes === 60) {
+    return `Te avisaremos 1 hora antes de la hora indicada el ${dateLabel}, por ${channelLabel}.`
+  }
+
+  return `Te avisaremos el ${dateLabel} por ${channelLabel}.`
 }
 
 export function PersonalReminders({
@@ -50,7 +70,9 @@ export function PersonalReminders({
 
     try {
       onSave(reminderSchema.parse(draft))
-      setStatus(`Te avisaremos ${draft.dueDate ? `el ${draft.dueDate}` : "cuando corresponda"} por ${getChannelLabel(draft.channels)}.`)
+      setStatus(draft.dueDate
+        ? getReminderNotice(draft.dueDate, draft.leadMinutes, draft.channels)
+        : `Te avisaremos cuando corresponda por ${getChannelLabel(draft.channels)}.`)
     } catch (error) {
       onMessage(error.message || "Revisa el recordatorio.", "error")
       return
