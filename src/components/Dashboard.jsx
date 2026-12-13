@@ -5,6 +5,7 @@ import { useCountdown } from "../hooks/useCountdown"
 import {
   formatDateRange,
   formatLongDate,
+  formatMonthName,
   formatShortDate,
   getVacationStats,
 } from "../utils/date"
@@ -82,6 +83,13 @@ export function Dashboard({ blocks, vacations, freeSaturdayPlan, notificationSet
     return sorted.find((vacation) => getVacationStats(vacation).status !== "finished") || sorted.at(-1)
   }, [vacations])
   const dashboardVacationStats = dashboardVacation ? getVacationStats(dashboardVacation) : null
+  const dashboardVacationLabel = dashboardVacation && dashboardVacationStats
+    ? `${formatMonthName(dashboardVacation.startDate)} · ${dashboardVacationStats.status === "upcoming"
+      ? `Faltan ${dashboardVacationStats.daysUntilStart} días`
+      : dashboardVacationStats.status === "active"
+        ? "En curso"
+        : "Finalizadas"}`
+    : "Sin fecha"
 
   if (!blocks.length) {
     return (
@@ -436,7 +444,7 @@ export function Dashboard({ blocks, vacations, freeSaturdayPlan, notificationSet
         <Metric
           icon={Plane}
           label="Vacaciones"
-            value={dashboardVacationStats ? `${dashboardVacationStats.statusLabel} · ${dashboardVacationStats.calendarDays} días` : "Sin fecha"}
+          value={dashboardVacationLabel}
           tone="warning"
         />
         <Metric
