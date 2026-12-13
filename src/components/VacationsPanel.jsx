@@ -1,6 +1,6 @@
 import { Pencil, Plane, Plus, Trash2, X } from "lucide-react"
 import { useMemo, useState } from "react"
-import { formatFullDate, getVacationStats } from "../utils/date"
+import { formatFullDate, formatMonthName, getVacationStats } from "../utils/date"
 import { vacationSchema, validateDateRange } from "../schemas/appSchemas"
 
 const emptyVacation = {
@@ -144,6 +144,14 @@ export function VacationsPanel({ vacations, onSave, onDelete, onMessage = () => 
                   </div>
                   <div>
                     <h2 className="font-semibold text-[var(--color-ink)]">{vacation.label}</h2>
+                    <p className="mt-1 text-sm font-semibold capitalize text-[var(--color-primary)]">
+                      {formatMonthName(vacation.startDate)}
+                      {stats.status === "upcoming"
+                        ? ` · Faltan ${stats.daysUntilStart} días`
+                        : stats.status === "active"
+                          ? ` · Quedan ${stats.daysRemaining} días`
+                          : " · Finalizadas"}
+                    </p>
                     <p className="text-sm text-[var(--color-muted)]">
                       {formatFullDate(vacation.startDate)} - {formatFullDate(vacation.endDate)}
                     </p>
