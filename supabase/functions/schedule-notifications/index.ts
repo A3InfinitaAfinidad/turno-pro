@@ -23,6 +23,27 @@ const timeLabel = (value: string | null) => {
 
 const timeRange = (start: string | null, end: string | null) => start && end ? `${timeLabel(start)} - ${timeLabel(end)}` : "Por confirmar"
 
+const KNOWN_SCHEDULE_DEFAULTS: Record<string, Record<string, string>> = {
+  "2026-12-14|2026-12-27": {
+    weekday_start: "07:30",
+    weekday_end: "16:15",
+    saturday_mode: "worked",
+    saturday_start: "12:00",
+    saturday_end: "19:00",
+    sunday_mode: "free",
+  },
+}
+
+const withKnownScheduleDefaults = (block: Record<string, any>) => {
+  const defaults = KNOWN_SCHEDULE_DEFAULTS[`${block.start_date}|${block.end_date}`]
+  if (!defaults) return block
+
+  const fallback = Object.fromEntries(
+    Object.entries(defaults).map(([field, value]) => [field, block[field] || value]),
+  )
+  return Object.assign({}, block, fallback)
+}
+
 const addNotification = async ({ userId, kind, payload, scheduledFor, channel, dedupeKey }) => {
   const { error } = await supabase.from("notification_queue").upsert({
     user_id: userId,
@@ -59,31 +80,32 @@ Deno.serve(async (request) => {
 
     if (settings?.shift_changes && settings.email) {
       const upcomingBlock = (shiftBlocks || []).find((block) => block.start_date > today)
+      const scheduleBlock = upcomingBlock ? withKnownScheduleDefaults(upcomingBlock) : null
       const leadDays = Math.max(1, Math.ceil(Number(settings.lead_hours || 24) / 24))
-      const daysUntil = upcomingBlock
-        ? Math.round((new Date(`${upcomingBlock.start_date}T12:00:00Z`).getTime() - new Date(`${today}T12:00:00Z`).getTime()) / 86400000)
+      const daysUntil = scheduleBlock
+        ? Math.round((new Date(`${scheduleBlock.start_date}T12:00:00Z`).getTime() - new Date(`${today}T12:00:00Z`).getTime()) / 86400000)
         : null
-      if (upcomingBlock && daysUntil === leadDays) {
+      if (scheduleBlock && daysUntil === leadDays) {
         const payload = {
-          title: `TurnoPro: próximo turno inicia el ${dateLabel(upcomingBlock.start_date)}`,
+          title: `TurnoPro: próximo turno inicia el ${dateLabel(scheduleBlock.start_date)}`,
           message: [
             "Hola Itzel,",
-            `Tu próximo turno de trabajo en Banco General inicia el ${dateLabel(upcomingBlock.start_date)} y finaliza el ${dateLabel(upcomingBlock.end_date)}.`,
+            `Tu próximo turno de trabajo en Banco General inicia el ${dateLabel(scheduleBlock.start_date)} y finaliza el ${dateLabel(scheduleBlock.end_date)}.`,
             "",
             "Este es tu próximo horario de dos semanas:",
             "",
-            `${upcomingBlock.name}:`,
-            `Lunes a viernes: ${timeRange(upcomingBlock.weekday_start, upcomingBlock.weekday_end)}`,
-            `Sábado: ${upcomingBlock.saturday_mode === "worked" ? timeRange(upcomingBlock.saturday_start, upcomingBlock.saturday_end) : "Libre"}`,
-            `Domingo: ${upcomingBlock.sunday_mode === "worked" ? "Trabajado" : "Libre"}`,
+            `${scheduleBlock.name}:`,
+            `Lunes a viernes: ${timeRange(scheduleBlock.weekday_start, scheduleBlock.weekday_end)}`,
+            `Sábado: ${scheduleBlock.saturday_mode === "worked" ? timeRange(scheduleBlock.saturday_start, scheduleBlock.saturday_end) : "Libre"}`,
+            `Domingo: ${scheduleBlock.sunday_mode === "worked" ? "Trabajado" : "Libre"}`,
             "",
             "Consulta el calendario en tu aplicación TurnoPro.",
           ].join("\n"),
           to_email: settings.email,
-          block: upcomingBlock.name,
+          block: scheduleBlock.name,
         }
-        await addNotification({ userId: profile.id, kind: "next_shift", payload, scheduledFor: now.toISOString(), channel: "app", dedupeKey: `next_shift:app:${upcomingBlock.id}:${leadDays}` })
-        await addNotification({ userId: profile.id, kind: "next_shift", payload, scheduledFor: now.toISOString(), channel: "email", dedupeKey: `next_shift:email:${upcomingBlock.id}:${leadDays}` })
+        await addNotification({ userId: profile.id, kind: "next_shift", payload, scheduledFor: now.toISOString(), channel: "app", dedupeKey: `next_shift:app:${scheduleBlock.id}:${leadDays}` })
+        await addNotification({ userId: profile.id, kind: "next_shift", payload, scheduledFor: now.toISOString(), channel: "email", dedupeKey: `next_shift:email:${scheduleBlock.id}:${leadDays}` })
         created += 2
       }
     }
