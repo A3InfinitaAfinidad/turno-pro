@@ -4,6 +4,12 @@ const KNOWN_COMPENSATION_DATES = {
   "2027-06-21|2027-07-04": ["2027-06-23", "2027-06-29"],
 }
 const KNOWN_SCHEDULE_DEFAULTS = {
+  "2026-12-14|2026-12-27": {
+    weekdayStart: "07:30",
+    weekdayEnd: "16:15",
+    saturday: { mode: "worked", start: "12:00", end: "19:00" },
+    sunday: { mode: "free" },
+  },
   "2027-01-04|2027-01-17": {
     weekdayStart: "15:30",
     weekdayEnd: "23:00",

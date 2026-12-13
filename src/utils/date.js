@@ -32,6 +32,9 @@ export const formatFullDate = (date) =>
 export const formatMonthTitle = (date) =>
   format(parseDate(date), "MMMM yyyy", { locale: es })
 
+export const formatMonthName = (date) =>
+  format(parseDate(date), "MMMM", { locale: es })
+
 export const formatDateRange = (startDate, endDate) =>
   `${formatShortDate(startDate)} - ${formatShortDate(endDate)}`
 
