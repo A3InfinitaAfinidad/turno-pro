@@ -85,7 +85,8 @@ Deno.serve(async (request) => {
       const daysUntil = scheduleBlock
         ? Math.round((new Date(`${scheduleBlock.start_date}T12:00:00Z`).getTime() - new Date(`${today}T12:00:00Z`).getTime()) / 86400000)
         : null
-      if (scheduleBlock && daysUntil === leadDays) {
+      // Recover a missed one-day notice during the same day without sending it after the shift starts.
+      if (scheduleBlock && daysUntil !== null && daysUntil >= 0 && daysUntil <= leadDays) {
         const payload = {
           title: `TurnoPro: próximo turno inicia el ${dateLabel(scheduleBlock.start_date)}`,
           message: [
