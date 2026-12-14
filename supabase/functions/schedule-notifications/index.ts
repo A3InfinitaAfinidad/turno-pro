@@ -79,7 +79,7 @@ Deno.serve(async (request) => {
     ])
 
     if (settings?.shift_changes && settings.email) {
-      const upcomingBlock = (shiftBlocks || []).find((block) => block.start_date > today)
+      const upcomingBlock = (shiftBlocks || []).find((block) => block.start_date >= today)
       const scheduleBlock = upcomingBlock ? withKnownScheduleDefaults(upcomingBlock) : null
       const leadDays = Math.max(1, Math.ceil(Number(settings.lead_hours || 24) / 24))
       const daysUntil = scheduleBlock
